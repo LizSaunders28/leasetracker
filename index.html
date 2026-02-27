@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lease Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --accent: #c8542a;
+    --gold: #d4a847;
+    --green: #2d6a4f;
+    --muted: #6b6560;
+    --line: #ccc5b5;
+    --alert: #c8542a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 24px 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    border-bottom: 4px solid var(--gold);
+  }
+
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    letter-spacing: -0.5px;
+  }
+
+  header span {
+    font-size: 0.75rem;
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* Tab Navigation */
+  .tab-nav {
+    background: var(--ink);
+    display: flex;
+    gap: 0;
+    border-bottom: 4px solid var(--gold);
+    padding: 0 32px;
+  }
+
+  .tab-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 14px 24px;
+    border: none;
+    background: transparent;
+    color: rgba(245,240,232,0.5);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -4px;
+    transition: all 0.15s;
+  }
+
+  .tab-btn:hover { color: var(--paper); }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Import Tab */
+  .import-zone {
+    border: 3px dashed var(--line);
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: white;
+    margin-bottom: 24px;
+  }
+
+  .import-zone:hover, .import-zone.drag-over {
+    border-color: var(--ink);
+    background: var(--cream);
+  }
+
+  .import-zone h3 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+
+  .import-zone p { color: var(--muted); font-size: 0.82rem; margin-bottom: 16px; }
+
+  .import-zone input[type=file] { display: none; }
+
+  .template-box {
+    background: var(--cream);
+    border: 2px solid var(--line);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+
+  .template-box h4 {
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .col-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .col-pill {
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    letter-spacing: 0.5px;
+  }
+
+  .col-pill.optional {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+
+  /* Preview Table */
+  .preview-wrap {
+    overflow-x: auto;
+    margin-bottom: 20px;
+    border: 2px solid var(--line);
+  }
+
+  .preview-wrap table { font-size: 0.78rem; }
+
+  .preview-wrap thead tr { background: var(--gold); color: var(--ink); }
+
+  .preview-wrap thead th {
+    padding: 10px 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    font-size: 0.68rem;
+  }
+
+  .preview-wrap tbody td { padding: 8px 12px; }
+
+  .map-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .map-row label {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  .map-row select {
+    width: 100%;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    padding: 8px 10px;
+    border: 2px solid var(--line);
+    background: white;
+    color: var(--ink);
+  }
+
+  .map-row select:focus { outline: none; border-color: var(--ink); }
+
+  .import-result {
+    padding: 14px 18px;
+    font-size: 0.82rem;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .import-result.success { background: #d4edda; color: var(--green); border: 1px solid #a3d1b0; display: block; }
+  .import-result.error { background: #fde8e0; color: var(--accent); border: 1px solid #f5b4a1; display: block; }
+  .import-result.warning { background: #fff3cd; color: #856404; border: 1px solid #ffd97a; display: block; }
+
+  .tickler-bar {
+    background: var(--accent);
+    color: white;
+    padding: 10px 32px;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .tickler-bar.show { display: flex; }
+  .tickler-bar strong { font-weight: 500; }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 10px 20px;
+    border: 2px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { background: var(--ink); color: var(--paper); }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn.primary:hover { background: var(--accent); border-color: var(--accent); }
+  .btn.danger { border-color: var(--accent); color: var(--accent); }
+  .btn.danger:hover { background: var(--accent); color: white; }
+
+  .search {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    padding: 10px 16px;
+    border: 2px solid var(--line);
+    background: white;
+    color: var(--ink);
+    width: 220px;
+  }
+
+  .search:focus { outline: none; border-color: var(--ink); }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+
+  thead tr {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  thead th {
+    padding: 12px 14px;
+    text-align: left;
+    font-weight: 400;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--line);
+    transition: background 0.1s;
+  }
+
+  tbody tr:hover { background: var(--cream); }
+
+  tbody tr.overdue { background: #fff0ec; }
+  tbody tr.overdue:hover { background: #ffe4dd; }
+
+  td {
+    padding: 13px 14px;
+    vertical-align: middle;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 2px;
+    font-weight: 500;
+  }
+
+  .badge.paid { background: #d4edda; color: var(--green); }
+  .badge.unpaid { background: #fde8e0; color: var(--accent); }
+  .badge.partial { background: #fff3cd; color: #856404; }
+
+  .overdue-flag {
+    color: var(--accent);
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .actions { display: flex; gap: 6px; }
+
+  .icon-btn {
+    background: none;
+    border: 1px solid var(--line);
+    padding: 5px 10px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+    color: var(--ink);
+  }
+
+  .icon-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  .empty-state {
+    text-align: center;
+    padding: 64px;
+    color: var(--muted);
+  }
+
+  .empty-state p { margin-bottom: 20px; font-size: 0.9rem; }
+
+  /* Modal */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(26,26,46,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: var(--paper);
+    border: 3px solid var(--ink);
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal-header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem;
+    font-weight: 400;
+  }
+
+  .modal-header button {
+    background: none;
+    border: none;
+    color: var(--paper);
+    font-size: 1.4rem;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 4px;
+  }
+
+  .modal-body { padding: 24px; }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .form-row.full { grid-template-columns: 1fr; }
+
+  .field label {
+    display: block;
+    font-size: 0.7rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    padding: 10px 12px;
+    border: 2px solid var(--line);
+    background: white;
+    color: var(--ink);
+    transition: border-color 0.15s;
+  }
+
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+
+  .field textarea { resize: vertical; min-height: 80px; }
+
+  .modal-footer {
+    padding: 16px 24px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Section divider in modal */
+  .section-label {
+    font-size: 0.68rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+    margin: 20px 0 16px;
+  }
+
+  /* Payment log in detail view */
+  .payment-list { margin-top: 6px; }
+  .payment-item {
+    display: flex;
+    gap: 10px;
+    font-size: 0.78rem;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+
+  .payment-item:last-child { border-bottom: none; }
+  .pay-date { color: var(--muted); min-width: 90px; }
+  .pay-amount { color: var(--green); font-weight: 500; min-width: 80px; }
+  .pay-method { color: var(--muted); min-width: 80px; }
+
+  .summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .card {
+    background: white;
+    border: 2px solid var(--line);
+    padding: 18px 20px;
+  }
+
+  .card-label {
+    font-size: 0.68rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .card-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.8rem;
+    color: var(--ink);
+  }
+
+  .card-value.alert { color: var(--accent); }
+  .card-value.good { color: var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Lease Tracker</h1>
+  <span>Property Management</span>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('residents')">📋 Residents</button>
+  <button class="tab-btn" onclick="switchTab('import')" id="importTabBtn">📥 Import</button>
+</nav>
+
+<div class="tickler-bar" id="ticklerBar">
+  ⚠ &nbsp;<strong>TICKLER ALERT:</strong>&nbsp; <span id="ticklerMsg"></span>
+</div>
+
+<div id="tab-residents" class="tab-panel active">
+<div class="container">
+
+  <div class="summary-cards">
+    <div class="card">
+      <div class="card-label">Total Residents</div>
+      <div class="card-value" id="totalCount">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Paid This Month</div>
+      <div class="card-value good" id="paidCount">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Unpaid / Overdue</div>
+      <div class="card-value alert" id="unpaidCount">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Total Collected</div>
+      <div class="card-value" id="totalCollected">$0</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn primary" onclick="openAddModal()">+ Add Resident</button>
+    <button class="btn" onclick="checkTickler()">Run Tickler</button>
+    <input class="search" type="text" placeholder="Search residents…" oninput="filterResidents(this.value)" id="searchInput">
+  </div>
+
+  <div class="table-wrap">
+    <table id="residentTable">
+      <thead>
+        <tr>
+          <th>Resident</th>
+          <th>Unit</th>
+          <th>Move-In</th>
+          <th>Due Day</th>
+          <th>Rent</th>
+          <th>Last Payment</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr>
+          <td colspan="9">
+            <div class="empty-state">
+              <p>No residents yet. Add your first resident to get started.</p>
+              <button class="btn primary" onclick="openAddModal()">+ Add Resident</button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div><!-- end tab-residents -->
+
+<!-- Import Tab -->
+<div id="tab-import" class="tab-panel">
+<div class="container">
+  <div class="template-box">
+    <h4>Expected Excel / CSV Columns</h4>
+    <div class="col-pills">
+      <span class="col-pill">Name</span>
+      <span class="col-pill">Unit</span>
+      <span class="col-pill">Move-In Date</span>
+      <span class="col-pill">Rent</span>
+      <span class="col-pill optional">Lease End</span>
+      <span class="col-pill optional">Due Day</span>
+      <span class="col-pill optional">Contact</span>
+      <span class="col-pill optional">Payment Date</span>
+      <span class="col-pill optional">Amount Paid</span>
+      <span class="col-pill optional">Payment Method</span>
+      <span class="col-pill optional">Notes</span>
+    </div>
+    <p style="font-size:0.75rem;color:var(--muted)">Bold columns are required. Grey columns are optional. Column names don't need to match exactly — you'll map them below after uploading.</p>
+    <button class="btn" onclick="downloadTemplate()" style="margin-top:10px">⬇ Download Template</button>
+  </div>
+
+  <div class="import-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(this.files[0])">
+    <h3>Drop your Excel or CSV file here</h3>
+    <p>Supports .xlsx, .xls, and .csv formats</p>
+    <button class="btn primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Browse File</button>
+  </div>
+
+  <div id="importResult" class="import-result"></div>
+
+  <div id="mapSection" style="display:none">
+    <h3 style="font-family:'DM Serif Display',serif;font-size:1.2rem;margin-bottom:6px">Map Your Columns</h3>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:16px">Match your spreadsheet columns to the Lease Tracker fields.</p>
+    <div class="map-grid" id="mapGrid"></div>
+    <div style="display:flex;gap:12px;margin-bottom:24px">
+      <button class="btn primary" onclick="runImport()">Import Residents</button>
+      <button class="btn" onclick="resetImport()">Clear</button>
+    </div>
+  </div>
+
+  <div id="previewSection" style="display:none">
+    <h3 style="font-family:'DM Serif Display',serif;font-size:1.2rem;margin-bottom:12px">Preview <span id="previewCount"></span></h3>
+    <div class="preview-wrap" id="previewWrap"></div>
+  </div>
+</div>
+</div><!-- end tab-import -->
+
+<!-- Add/Edit Resident Modal -->
+<div class="overlay" id="residentModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Add Resident</h2>
+      <button onclick="closeModal('residentModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="f_name" placeholder="Jane Smith">
+        </div>
+        <div class="field">
+          <label>Unit #</label>
+          <input type="text" id="f_unit" placeholder="2B">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Move-In Date</label>
+          <input type="date" id="f_movein">
+        </div>
+        <div class="field">
+          <label>Lease End Date</label>
+          <input type="date" id="f_leaseend">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Monthly Rent ($)</label>
+          <input type="number" id="f_rent" placeholder="1200">
+        </div>
+        <div class="field">
+          <label>Payment Due Day</label>
+          <input type="number" id="f_dueday" min="1" max="28" placeholder="1" value="1">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="field">
+          <label>Phone / Email</label>
+          <input type="text" id="f_contact" placeholder="555-0100 / jane@email.com">
+        </div>
+      </div>
+
+      <div class="section-label">Payment Entry</div>
+      <div class="form-row">
+        <div class="field">
+          <label>Payment Date</label>
+          <input type="date" id="f_paydate">
+        </div>
+        <div class="field">
+          <label>Amount Paid ($)</label>
+          <input type="number" id="f_payamt" placeholder="1200">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Payment Method</label>
+          <select id="f_paymethod">
+            <option value="">— select —</option>
+            <option>Cash</option>
+            <option>Check</option>
+            <option>Money Order</option>
+            <option>Zelle</option>
+            <option>Venmo</option>
+            <option>ACH / Direct Deposit</option>
+            <option>Credit Card</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Payment Status</label>
+          <select id="f_paystatus">
+            <option value="paid">Paid in Full</option>
+            <option value="partial">Partial</option>
+            <option value="unpaid">Unpaid</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="field">
+          <label>Notes</label>
+          <textarea id="f_notes" placeholder="Any notes about this resident or payment…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('residentModal')">Cancel</button>
+      <button class="btn primary" onclick="saveResident()">Save Resident</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail / Payment Log Modal -->
+<div class="overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="detailName">Resident Detail</h2>
+      <button onclick="closeModal('detailModal')">×</button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('detailModal')">Close</button>
+      <button class="btn primary" id="addPaymentBtn">+ Log Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log Payment Modal -->
+<div class="overlay" id="paymentModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Log Payment</h2>
+      <button onclick="closeModal('paymentModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="field">
+          <label>Payment Date</label>
+          <input type="date" id="p_date">
+        </div>
+        <div class="field">
+          <label>Amount ($)</label>
+          <input type="number" id="p_amount" placeholder="1200">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Payment Method</label>
+          <select id="p_method">
+            <option value="">— select —</option>
+            <option>Cash</option>
+            <option>Check</option>
+            <option>Money Order</option>
+            <option>Zelle</option>
+            <option>Venmo</option>
+            <option>ACH / Direct Deposit</option>
+            <option>Credit Card</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="p_status">
+            <option value="paid">Paid in Full</option>
+            <option value="partial">Partial</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="field">
+          <label>Notes</label>
+          <textarea id="p_notes" placeholder="Check #, reference, etc."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('paymentModal')">Cancel</button>
+      <button class="btn primary" onclick="savePayment()">Save Payment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let residents = JSON.parse(localStorage.getItem('leaseTrackerResidents') || '[]');
+  let editingId = null;
+  let detailResidentId = null;
+
+  function save() {
+    localStorage.setItem('leaseTrackerResidents', JSON.stringify(residents));
+  }
+
+  function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  }
+
+  function fmt(dateStr) {
+    if (!dateStr) return '—';
+    const [y,m,d] = dateStr.split('-');
+    return `${m}/${d}/${y}`;
+  }
+
+  function fmtMoney(n) {
+    return '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:2});
+  }
+
+  function getStatus(r) {
+    const today = new Date();
+    const month = today.getMonth();
+    const year = today.getFullYear();
+    const payments = r.payments || [];
+    const thisMonth = payments.filter(p => {
+      const d = new Date(p.date);
+      return d.getMonth() === month && d.getFullYear() === year;
+    });
+    if (thisMonth.length === 0) return 'unpaid';
+    const total = thisMonth.reduce((s, p) => s + Number(p.amount), 0);
+    if (total >= Number(r.rent)) return 'paid';
+    return 'partial';
+  }
+
+  function isOverdue(r) {
+    const today = new Date();
+    const day = today.getDate();
+    return day > 15 && getStatus(r) !== 'paid';
+  }
+
+  function render(filter = '') {
+    const tbody = document.getElementById('tableBody');
+    const fl = filter.toLowerCase();
+    const filtered = residents.filter(r =>
+      r.name.toLowerCase().includes(fl) || r.unit.toLowerCase().includes(fl)
+    );
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><p>${
+        residents.length === 0 ? 'No residents yet. Add your first resident to get started.' : 'No results match your search.'
+      }</p>${residents.length === 0 ? '<button class="btn primary" onclick="openAddModal()">+ Add Resident</button>' : ''}</div></td></tr>`;
+    } else {
+      tbody.innerHTML = filtered.map(r => {
+        const status = getStatus(r);
+        const overdue = isOverdue(r);
+        const lastPay = (r.payments || []).slice(-1)[0];
+        const badgeClass = status === 'paid' ? 'paid' : status === 'partial' ? 'partial' : 'unpaid';
+        const badgeLabel = status === 'paid' ? 'Paid' : status === 'partial' ? 'Partial' : 'Unpaid';
+        return `<tr class="${overdue ? 'overdue' : ''}">
+          <td><strong>${r.name}</strong>${overdue ? '<br><span class="overdue-flag">⚑ overdue</span>' : ''}</td>
+          <td>${r.unit || '—'}</td>
+          <td>${fmt(r.movein)}</td>
+          <td>${r.dueday || 1}</td>
+          <td>${fmtMoney(r.rent)}</td>
+          <td>${lastPay ? fmt(lastPay.date) : '—'}</td>
+          <td>${lastPay ? lastPay.method : '—'}</td>
+          <td><span class="badge ${badgeClass}">${badgeLabel}</span></td>
+          <td>
+            <div class="actions">
+              <button class="icon-btn" onclick="openDetail('${r.id}')">View</button>
+              <button class="icon-btn" onclick="openEdit('${r.id}')">Edit</button>
+              <button class="icon-btn danger" onclick="deleteResident('${r.id}')">Del</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Update summary cards
+    document.getElementById('totalCount').textContent = residents.length;
+    const paid = residents.filter(r => getStatus(r) === 'paid').length;
+    document.getElementById('paidCount').textContent = paid;
+    document.getElementById('unpaidCount').textContent = residents.filter(r => getStatus(r) !== 'paid').length;
+    const total = residents.flatMap(r => r.payments || []).reduce((s,p) => s + Number(p.amount), 0);
+    document.getElementById('totalCollected').textContent = fmtMoney(total);
+  }
+
+  function checkTickler() {
+    const today = new Date();
+    const day = today.getDate();
+    const bar = document.getElementById('ticklerBar');
+    const msg = document.getElementById('ticklerMsg');
+
+    if (day > 15) {
+      const overdue = residents.filter(r => isOverdue(r));
+      if (overdue.length > 0) {
+        msg.textContent = `${overdue.length} resident(s) have not paid as of mid-month: ${overdue.map(r => `${r.name} (Unit ${r.unit})`).join(', ')}`;
+        bar.classList.add('show');
+      } else {
+        msg.textContent = 'All residents have paid this month. ✓';
+        bar.style.background = 'var(--green)';
+        bar.classList.add('show');
+      }
+    } else {
+      msg.textContent = `Today is the ${day}th — mid-month check activates after the 15th.`;
+      bar.style.background = 'var(--ink)';
+      bar.classList.add('show');
+    }
+  }
+
+  function filterResidents(v) { render(v); }
+
+  function openAddModal() {
+    editingId = null;
+    document.getElementById('modalTitle').textContent = 'Add Resident';
+    ['f_name','f_unit','f_movein','f_leaseend','f_rent','f_contact','f_paydate','f_payamt','f_notes'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('f_dueday').value = '1';
+    document.getElementById('f_paymethod').value = '';
+    document.getElementById('f_paystatus').value = 'paid';
+    // set today as default pay date
+    document.getElementById('f_paydate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('residentModal').classList.add('show');
+  }
+
+  function openEdit(id) {
+    const r = residents.find(x => x.id === id);
+    if (!r) return;
+    editingId = id;
+    document.getElementById('modalTitle').textContent = 'Edit Resident';
+    document.getElementById('f_name').value = r.name;
+    document.getElementById('f_unit').value = r.unit;
+    document.getElementById('f_movein').value = r.movein;
+    document.getElementById('f_leaseend').value = r.leaseend || '';
+    document.getElementById('f_rent').value = r.rent;
+    document.getElementById('f_dueday').value = r.dueday || 1;
+    document.getElementById('f_contact').value = r.contact || '';
+    document.getElementById('f_notes').value = r.notes || '';
+    const lastPay = (r.payments || []).slice(-1)[0];
+    document.getElementById('f_paydate').value = lastPay ? lastPay.date : new Date().toISOString().split('T')[0];
+    document.getElementById('f_payamt').value = lastPay ? lastPay.amount : '';
+    document.getElementById('f_paymethod').value = lastPay ? lastPay.method : '';
+    document.getElementById('f_paystatus').value = lastPay ? lastPay.status : 'paid';
+    document.getElementById('residentModal').classList.add('show');
+  }
+
+  function saveResident() {
+    const name = document.getElementById('f_name').value.trim();
+    const unit = document.getElementById('f_unit').value.trim();
+    const rent = document.getElementById('f_rent').value;
+    if (!name || !unit || !rent) { alert('Please fill in Name, Unit, and Rent.'); return; }
+
+    const payamt = document.getElementById('f_payamt').value;
+    const paydate = document.getElementById('f_paydate').value;
+    const paymethod = document.getElementById('f_paymethod').value;
+
+    if (editingId) {
+      const r = residents.find(x => x.id === editingId);
+      r.name = name; r.unit = unit; r.movein = document.getElementById('f_movein').value;
+      r.leaseend = document.getElementById('f_leaseend').value;
+      r.rent = rent; r.dueday = document.getElementById('f_dueday').value;
+      r.contact = document.getElementById('f_contact').value;
+      r.notes = document.getElementById('f_notes').value;
+    } else {
+      const newRes = {
+        id: genId(), name, unit,
+        movein: document.getElementById('f_movein').value,
+        leaseend: document.getElementById('f_leaseend').value,
+        rent, dueday: document.getElementById('f_dueday').value,
+        contact: document.getElementById('f_contact').value,
+        notes: document.getElementById('f_notes').value,
+        payments: []
+      };
+      if (payamt && paydate) {
+        newRes.payments.push({
+          id: genId(), date: paydate, amount: payamt,
+          method: paymethod, status: document.getElementById('f_paystatus').value,
+          notes: document.getElementById('f_notes').value
+        });
+      }
+      residents.push(newRes);
+    }
+    save(); render(document.getElementById('searchInput').value);
+    closeModal('residentModal');
+  }
+
+  function deleteResident(id) {
+    if (!confirm('Delete this resident and all their payment history?')) return;
+    residents = residents.filter(r => r.id !== id);
+    save(); render(document.getElementById('searchInput').value);
+  }
+
+  function openDetail(id) {
+    detailResidentId = id;
+    const r = residents.find(x => x.id === id);
+    if (!r) return;
+    document.getElementById('detailName').textContent = r.name + ' — Unit ' + r.unit;
+    const status = getStatus(r);
+    const statusBadge = `<span class="badge ${status === 'paid' ? 'paid' : status === 'partial' ? 'partial' : 'unpaid'}">${status}</span>`;
+    const payments = (r.payments || []).slice().reverse();
+    const payRows = payments.length
+      ? payments.map(p => `<div class="payment-item"><span class="pay-date">${fmt(p.date)}</span><span class="pay-amount">${fmtMoney(p.amount)}</span><span class="pay-method">${p.method}</span><span>${p.notes || ''}</span></div>`).join('')
+      : '<p style="color:var(--muted);font-size:0.82rem;padding:8px 0">No payments recorded yet.</p>';
+
+    document.getElementById('detailBody').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div><span style="font-size:0.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Move-In</span><br>${fmt(r.movein)}</div>
+        <div><span style="font-size:0.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Lease End</span><br>${fmt(r.leaseend)}</div>
+        <div><span style="font-size:0.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Monthly Rent</span><br>${fmtMoney(r.rent)}</div>
+        <div><span style="font-size:0.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Due Day</span><br>Day ${r.dueday || 1}</div>
+        <div><span style="font-size:0.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">Contact</span><br>${r.contact || '—'}</div>
+        <div><span style="font-size:0.68rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)">This Month</span><br>${statusBadge}</div>
+      </div>
+      ${r.notes ? `<div style="background:var(--cream);padding:12px;margin-bottom:16px;font-size:0.82rem;border-left:3px solid var(--gold)"><strong>Notes:</strong> ${r.notes}</div>` : ''}
+      <div class="section-label">Payment History</div>
+      <div class="payment-list">${payRows}</div>
+    `;
+    document.getElementById('addPaymentBtn').onclick = () => openPaymentModal(id);
+    document.getElementById('detailModal').classList.add('show');
+  }
+
+  function openPaymentModal(id) {
+    detailResidentId = id;
+    document.getElementById('p_date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('p_amount').value = '';
+    document.getElementById('p_method').value = '';
+    document.getElementById('p_status').value = 'paid';
+    document.getElementById('p_notes').value = '';
+    document.getElementById('paymentModal').classList.add('show');
+  }
+
+  function savePayment() {
+    const id = detailResidentId;
+    const r = residents.find(x => x.id === id);
+    if (!r) return;
+    const date = document.getElementById('p_date').value;
+    const amount = document.getElementById('p_amount').value;
+    if (!date || !amount) { alert('Please enter a date and amount.'); return; }
+    if (!r.payments) r.payments = [];
+    r.payments.push({
+      id: genId(),
+      date, amount,
+      method: document.getElementById('p_method').value,
+      status: document.getElementById('p_status').value,
+      notes: document.getElementById('p_notes').value
+    });
+    save(); render(document.getElementById('searchInput').value);
+    closeModal('paymentModal');
+    openDetail(id);
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('show');
+  }
+
+  // Close modal on overlay click
+  document.querySelectorAll('.overlay').forEach(el => {
+    el.addEventListener('click', e => { if (e.target === el) el.classList.remove('show'); });
+  });
+
+  // Auto-run tickler on load if past 15th
+  window.addEventListener('load', () => {
+    render();
+    if (new Date().getDate() > 15) checkTickler();
+    // Drag and drop
+    const dz = document.getElementById('dropZone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+  });
+
+  // ── Tab switching ──────────────────────────────────────────
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    event.currentTarget.classList.add('active');
+  }
+
+  // ── Import logic ───────────────────────────────────────────
+  let importRows = [];
+  let importHeaders = [];
+
+  const FIELD_MAP = [
+    { key: 'name',    label: 'Resident Name',    required: true  },
+    { key: 'unit',    label: 'Unit #',           required: true  },
+    { key: 'movein',  label: 'Move-In Date',     required: false },
+    { key: 'leaseend',label: 'Lease End Date',   required: false },
+    { key: 'rent',    label: 'Monthly Rent',     required: false },
+    { key: 'dueday',  label: 'Payment Due Day',  required: false },
+    { key: 'contact', label: 'Contact',          required: false },
+    { key: 'paydate', label: 'Payment Date',     required: false },
+    { key: 'payamt',  label: 'Amount Paid',      required: false },
+    { key: 'paymethod',label:'Payment Method',   required: false },
+    { key: 'notes',   label: 'Notes',            required: false },
+  ];
+
+  // Guess which header maps to which field
+  function guessMapping(headers) {
+    const guesses = {};
+    const normalize = s => s.toLowerCase().replace(/[^a-z0-9]/g,'');
+    const hints = {
+      name:       ['name','fullname','resident','tenant','lessee'],
+      unit:       ['unit','apt','apartment','suite','room','space'],
+      movein:     ['movein','movedin','startdate','leasestart','datein','checkin'],
+      leaseend:   ['leaseend','enddate','expiry','expires','expiration','moveout'],
+      rent:       ['rent','monthly','amount','monthlyrent','rentamt'],
+      dueday:     ['dueday','due','paymentday','rentday','daydue'],
+      contact:    ['contact','phone','email','tel','mobile'],
+      paydate:    ['paydate','paid','paymentdate','datepaid','lastpayment'],
+      payamt:     ['payamt','amountpaid','paid','payment','lastpayment','amtpaid'],
+      paymethod:  ['paymethod','method','paytype','howpaid','form','formofpayment'],
+      notes:      ['notes','note','comments','comment','remarks','memo'],
+    };
+    FIELD_MAP.forEach(f => {
+      const candidates = hints[f.key] || [];
+      for (const h of headers) {
+        const hn = normalize(h);
+        if (candidates.some(c => hn.includes(c) || c.includes(hn))) {
+          guesses[f.key] = h;
+          break;
+        }
+      }
+    });
+    return guesses;
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array', cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        if (!json.length) { showImportMsg('The file appears to be empty.', 'error'); return; }
+        importRows = json;
+        importHeaders = Object.keys(json[0]);
+        showPreview(json.slice(0, 5));
+        buildMapGrid(guessMapping(importHeaders));
+        document.getElementById('mapSection').style.display = 'block';
+        showImportMsg(`✓ File loaded — ${json.length} row(s) found. Verify column mapping below, then click Import.`, 'success');
+      } catch(err) {
+        showImportMsg('Could not read file. Make sure it is a valid .xlsx, .xls, or .csv file.', 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function showPreview(rows) {
+    const cols = Object.keys(rows[0]);
+    const thead = `<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>`;
+    const tbody = `<tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${r[c]??''}</td>`).join('')}</tr>`).join('')}</tbody>`;
+    document.getElementById('previewWrap').innerHTML = `<table>${thead}${tbody}</table>`;
+    document.getElementById('previewCount').textContent = `(first ${rows.length} of ${importRows.length} rows)`;
+    document.getElementById('previewSection').style.display = 'block';
+  }
+
+  function buildMapGrid(guesses) {
+    const options = ['— skip —', ...importHeaders];
+    document.getElementById('mapGrid').innerHTML = FIELD_MAP.map(f => `
+      <div class="map-row">
+        <label>${f.label}${f.required ? ' *' : ''}</label>
+        <select id="map_${f.key}">
+          ${options.map(o => `<option value="${o}" ${guesses[f.key]===o?'selected':''}>${o}</option>`).join('')}
+        </select>
+      </div>
+    `).join('');
+  }
+
+  function getVal(row, colName) {
+    if (!colName || colName === '— skip —') return '';
+    const v = row[colName];
+    if (v === undefined || v === null) return '';
+    return String(v).trim();
+  }
+
+  function parseExcelDate(v) {
+    if (!v) return '';
+    // If it's already a Date object (cellDates:true)
+    if (v instanceof Date) return v.toISOString().split('T')[0];
+    // If numeric (Excel serial)
+    if (!isNaN(v) && String(v).length > 4) {
+      const d = new Date(Math.round((Number(v) - 25569) * 86400 * 1000));
+      return d.toISOString().split('T')[0];
+    }
+    // Try parsing string
+    const d = new Date(v);
+    if (!isNaN(d)) return d.toISOString().split('T')[0];
+    return v;
+  }
+
+  function runImport() {
+    const mapping = {};
+    FIELD_MAP.forEach(f => { mapping[f.key] = document.getElementById('map_' + f.key).value; });
+
+    if (mapping.name === '— skip —') { showImportMsg('Please map the "Resident Name" column before importing.', 'error'); return; }
+
+    let added = 0, skipped = 0, dupes = 0;
+    const existingKeys = new Set(residents.map(r => (r.name + '|' + r.unit).toLowerCase()));
+
+    importRows.forEach(row => {
+      const name = getVal(row, mapping.name);
+      const unit = getVal(row, mapping.unit) || '—';
+      if (!name) { skipped++; return; }
+
+      const key = (name + '|' + unit).toLowerCase();
+      if (existingKeys.has(key)) { dupes++; return; }
+
+      const newRes = {
+        id: genId(), name, unit,
+        movein:   parseExcelDate(getVal(row, mapping.movein)),
+        leaseend: parseExcelDate(getVal(row, mapping.leaseend)),
+        rent:     getVal(row, mapping.rent).replace(/[^0-9.]/g,'') || '0',
+        dueday:   getVal(row, mapping.dueday) || '1',
+        contact:  getVal(row, mapping.contact),
+        notes:    getVal(row, mapping.notes),
+        payments: []
+      };
+
+      const paydate = parseExcelDate(getVal(row, mapping.paydate));
+      const payamt  = getVal(row, mapping.payamt).replace(/[^0-9.]/g,'');
+      if (paydate && payamt) {
+        newRes.payments.push({
+          id: genId(), date: paydate, amount: payamt,
+          method: getVal(row, mapping.paymethod) || '',
+          status: 'paid', notes: ''
+        });
+      }
+
+      residents.push(newRes);
+      existingKeys.add(key);
+      added++;
+    });
+
+    save(); render();
+    let msg = `✓ Import complete — ${added} resident(s) added.`;
+    if (dupes) msg += ` ${dupes} skipped (already exist).`;
+    if (skipped) msg += ` ${skipped} skipped (missing name).`;
+    const type = added > 0 ? 'success' : 'warning';
+    showImportMsg(msg, type);
+    if (added > 0) {
+      setTimeout(() => switchTabDirect('residents'), 1200);
+    }
+  }
+
+  function switchTabDirect(tab) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    document.querySelectorAll('.tab-btn')[tab === 'residents' ? 0 : 1].classList.add('active');
+  }
+
+  function showImportMsg(msg, type) {
+    const el = document.getElementById('importResult');
+    el.textContent = msg;
+    el.className = 'import-result ' + type;
+  }
+
+  function resetImport() {
+    importRows = []; importHeaders = [];
+    document.getElementById('fileInput').value = '';
+    document.getElementById('mapSection').style.display = 'none';
+    document.getElementById('previewSection').style.display = 'none';
+    document.getElementById('importResult').className = 'import-result';
+    document.getElementById('importResult').textContent = '';
+  }
+
+  function downloadTemplate() {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['Name','Unit','Move-In Date','Lease End Date','Rent','Due Day','Contact','Payment Date','Amount Paid','Payment Method','Notes'],
+      ['Jane Smith','2B','2024-01-01','2025-01-01','1200','1','555-0100','2024-02-01','1200','Check',''],
+      ['John Doe','3A','2023-06-15','2024-06-15','950','1','john@email.com','','','','First month free'],
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Residents');
+    XLSX.writeFile(wb, 'lease-tracker-template.xlsx');
+  }
+</script>
+</body>
+</html>
